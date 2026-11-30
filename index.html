@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>AniMetric — Objective Anime Rater</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-512.png">
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --border: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --good: #22c55e; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 18px 16px 96px; max-width: 600px; margin-left: auto; margin-right: auto; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  h1 { font-size: 1.45rem; margin: 0; color: var(--accent); letter-spacing: -0.02em; }
+  p.sub { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+  .setup-btn {
+    background: var(--card); border: 1px solid var(--border); color: var(--accent);
+    padding: 8px 12px; border-radius: 10px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+  }
+  .setup-btn.connected { border-color: var(--good); color: var(--good); }
+  .search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .input-box {
+    flex: 1; padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font-size: 0.98rem; outline: none;
+  }
+  .input-box:focus { border-color: var(--accent); }
+  .find-btn {
+    padding: 0 16px; border-radius: 12px; border: none; background: var(--accent);
+    color: #0f172a; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+  }
+  .search-results { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .media-item {
+    display: flex; align-items: center; gap: 10px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 12px; padding: 8px; cursor: pointer;
+  }
+  .media-item.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.1); }
+  .media-item img { width: 44px; height: 62px; object-fit: cover; border-radius: 6px; background: #0f172a; }
+  .media-meta { flex: 1; min-width: 0; }
+  .media-title { font-size: 0.9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .media-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+  .modal-box {
+    background: var(--card); border: 1px solid var(--accent); border-radius: 14px;
+    padding: 14px; margin-bottom: 16px; display: none;
+  }
+  .modal-box.open { display: block; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .cat { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--accent); font-weight: 700; }
+  .q-title { font-size: 0.95rem; font-weight: 600; margin: 5px 0 10px; line-height: 1.38; }
+  .opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .opt-btn {
+    background: #0f172a; border: 1px solid var(--border); color: var(--muted);
+    padding: 11px 4px; border-radius: 9px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+  }
+  .opt-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  .anchor-desc { margin-top: 9px; font-size: 0.8rem; color: #cbd5e1; min-height: 1.2em; }
+  .result-card {
+    background: linear-gradient(145deg, #1e293b, #0f172a);
+    border: 1px solid var(--accent); border-radius: 16px; padding: 16px; margin-top: 18px;
+  }
+  .scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin-bottom: 14px; }
+  .score-pill { background: rgba(15, 23, 42, 0.85); padding: 10px 6px; border-radius: 10px; border: 1px solid var(--border); }
+  .score-val { font-size: 1.35rem; font-weight: 800; color: var(--accent); }
+  .score-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .review-out {
+    width: 100%; background: #0f172a; color: var(--text); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px; font-size: 0.88rem; line-height: 1.45; resize: none;
+  }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+  .action-btn {
+    flex: 1; padding: 12px; border: none; border-radius: 10px; font-weight: 700;
+    font-size: 0.88rem; cursor: pointer; background: var(--accent); color: #0f172a;
+  }
+  .action-btn.push { background: var(--good); color: #052e16; width: 100%; margin-top: 10px; font-size: 0.95rem; }
+  .action-btn.sec { background: var(--border); color: var(--text); }
+  .status-msg { font-size: 0.8rem; margin-top: 8px; text-align: center; color: var(--accent); }
+  .saved-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem;
+  }
+  .del-btn { background: none; border: none; color: #f87171; font-size: 0.8rem; cursor: pointer; padding: 4px 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>AniMetric</h1>
+    <p class="sub">11-Point Objective Critic Rubric</p>
+  </div>
+  <button id="setupToggle" class="setup-btn" onclick="toggleSetup()">AniList Setup</button>
+</header>
+
+<div id="setupModal" class="modal-box">
+  <div class="cat" style="margin-bottom:6px;">Connect AniList Account</div>
+  <p style="font-size:0.8rem; color:#cbd5e1; margin:0 0 10px; line-height:1.4;">
+    1. Tap <a href="https://anilist.co/api/v2/oauth/authorize?client_id=14989&response_type=token" target="_blank" style="color:var(--accent); font-weight:700;">Get AniList Access Token</a> and sign in.<br>
+    2. Copy the long token from the screen/URL and paste it below:
+  </p>
+  <input type="password" id="tokenInput" class="input-box" style="margin-bottom:8px;" placeholder="Paste AniList Access Token...">
+  <div class="btn-row" style="margin-top:0;">
+    <button class="action-btn" onclick="saveToken()">Save Token</button>
+    <button class="action-btn sec" onclick="clearToken()">Clear</button>
+  </div>
+</div>
+
+<div class="search-row">
+  <input type="text" id="animeTitle" class="input-box" style="margin-bottom:0;" placeholder="Search or enter anime title..." oninput="updateAll()">
+  <button class="find-btn" onclick="searchAniList()">Find</button>
+</div>
+
+<div id="searchResults" class="search-results"></div>
+
+<div id="questions"></div>
+
+<div class="result-card">
+  <div class="scores">
+    <div class="score-pill">
+      <div class="score-val" id="score10">0.0</div>
+      <div class="score-lbl">AniList 10-Pt</div>
+    </div>
+    <div class="score-pill">
+      <div class="score-val" id="score100">0</div>
+      <div class="score-lbl">AniList 100-Pt</div>
+    </div>
+    <div class="score-pill">
+      <div class="score-val" id="score5">0★</div>
+      <div class="score-lbl">5-Star Scale</div>
+    </div>
+  </div>
+  <textarea id="reviewText" class="review-out" rows="4" readonly></textarea>
+  <button class="action-btn push" onclick="pushToAniList()">Push Score &amp; Review to AniList</button>
+  <div id="pushStatus" class="status-msg"></div>
+  <div class="btn-row">
+    <button class="action-btn" id="copyBtn" onclick="copyReview()">Copy Review</button>
+    <button class="action-btn sec" onclick="saveRating()">Save Local</button>
+    <button class="action-btn sec" onclick="resetForm()">Reset</button>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px;">
+  <div class="cat" style="margin-bottom:8px;">Saved Ratings</div>
+  <div id="historyList" style="font-size:0.85rem; color:var(--muted);">No saved ratings yet.</div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+const RUBRIC = [
+  { cat: "Narrative", name: "pacing", q: "1. Did the story move at a good pace without dragging or feeling rushed?",
+    a: ["0: Severe filler or rushed pacing", "1: Uneven in spots, mostly coherent", "2: Well-measured, deliberate pacing", "3: Masterful episode economy & flow"] },
+  { cat: "Narrative", name: "plot logic", q: "2. Did major twists and victories feel earned rather than coming out of nowhere?",
+    a: ["0: Plot holes or unearned power-ups", "1: Mostly logical, minor contrivances", "2: Twists properly foreshadowed", "3: Tight, seamless cause-and-effect"] },
+  { cat: "Narrative", name: "ending", q: "3. Did the ending wrap up the season cleanly and fit the rest of the story?",
+    a: ["0: Weak or tonally broken ending", "1: Serviceable 'read the manga' cutoff", "2: Clean, satisfying arc resolution", "3: Elevates the entire season"] },
+  { cat: "Characters", name: "character agency", q: "4. Did the main characters make believable choices that actually drove the plot?",
+    a: ["0: Passive tropes or out-of-character", "1: Consistent, familiar archetypes", "2: Distinct, believable decision-makers", "3: Deeply authentic psychology"] },
+  { cat: "Characters", name: "character arcs", q: "5. Did the characters grow meaningfully, and did their relationships feel natural?",
+    a: ["0: Flat cast, stiff interactions", "1: Basic growth & functional chemistry", "2: Earned evolution & nuanced bonds", "3: Transformative, layered character arcs"] },
+  { cat: "Direction", name: "visual storytelling", q: "6. Did it convey emotion visually rather than relying on characters explaining everything?",
+    a: ["0: Heavy exposition & talking heads", "1: Literal, standard adaptation staging", "2: Strong framing, lighting & subtext", "3: Exceptional visual direction"] },
+  { cat: "Direction", name: "art direction", q: "7. Did the background art, colors, and designs create a strong, consistent look?",
+    a: ["0: Inconsistent art or dull backgrounds", "1: Clean, serviceable commercial look", "2: Cohesive palette & expressive design", "3: Unmistakable, gallery-grade aesthetic"] },
+  { cat: "Direction", name: "animation", q: "8. Was the animation fluid and consistent across the season, not just in one episode?",
+    a: ["0: Stiff movement or slideshow cuts", "1: Consistent baseline animation", "2: Fluid movement & strong choreography", "3: Benchmark animation throughout"] },
+  { cat: "Sound & Theme", name: "audio & voice acting", q: "9. Did the music, sound effects, and voice acting noticeably elevate key scenes?",
+    a: ["0: Generic score or stiff voice acting", "1: Competent voices & functional music", "2: Memorable OST & strong performances", "3: Iconic score & masterful sound design"] },
+  { cat: "Sound & Theme", name: "thematic cohesion", q: "10. Did the show stick to a clear core theme and deliver on its genre promise?",
+    a: ["0: Muddy themes or missed genre goal", "1: Solid genre fun, surface-level theme", "2: Clear central theme & sharp execution", "3: Cohesive, resonant artistic statement"] },
+  { cat: "Personal", name: "personal resonance", q: "11. How strongly did this show connect with you personally?",
+    a: ["0: Disconnected / finished out of habit", "1: Enjoyable watch, held attention", "2: Compelling, looked forward to every ep", "3: Visceral favorite / guaranteed rewatch"] }
+];
+
+const CHOICES = [0, 1, 2, 3];
+let scores = Array(RUBRIC.length).fill(1);
+let selectedMedia = null;
+
+function initAuthUI() {
+  const token = localStorage.getItem("anilist_token");
+  const btn = document.getElementById("setupToggle");
+  if (token) {
+    btn.textContent = "AniList Connected ✓";
+    btn.classList.add("connected");
+    document.getElementById("tokenInput").value = token;
+  } else {
+    btn.textContent = "AniList Setup";
+    btn.classList.remove("connected");
+  }
+}
+
+function toggleSetup() {
+  document.getElementById("setupModal").classList.toggle("open");
+}
+
+function saveToken() {
+  let raw = document.getElementById("tokenInput").value.trim();
+  if (raw.includes("access_token=")) {
+    raw = raw.split("access_token=")[1].split("&")[0];
+  }
+  if (!raw) return;
+  localStorage.setItem("anilist_token", raw);
+  initAuthUI();
+  toggleSetup();
+}
+
+function clearToken() {
+  localStorage.removeItem("anilist_token");
+  document.getElementById("tokenInput").value = "";
+  initAuthUI();
+}
+
+async function searchAniList() {
+  const q = document.getElementById("animeTitle").value.trim();
+  if (!q) return;
+  const box = document.getElementById("searchResults");
+  box.innerHTML = '<div style="font-size:0.82rem; color:var(--muted);">Searching AniList...</div>';
+
+  const query = `query ($search: String) {
+    Page(page: 1, perPage: 5) {
+      media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+        id
+        episodes
+        seasonYear
+        format
+        title { romaji english }
+        coverImage { medium }
+      }
+    }
+  }`;
+
+  try {
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ query, variables: { search: q } })
+    });
+    const data = await res.json();
+    const list = data?.data?.Page?.media || [];
+    if (!list.length) {
+      box.innerHTML = '<div style="font-size:0.82rem; color:var(--muted);">No matches found.</div>';
+      return;
+    }
+    box.innerHTML = list.map(m => {
+      const displayTitle = m.title.english || m.title.romaji;
+      const safeData = encodeURIComponent(JSON.stringify(m));
+      return `
+        <div class="media-item ${selectedMedia && selectedMedia.id === m.id ? 'selected' : ''}" onclick="selectAnime('${safeData}')">
+          <img src="${m.coverImage.medium}" alt="">
+          <div class="media-meta">
+            <div class="media-title">${displayTitle}</div>
+            <div class="media-sub">${m.format || 'ANIME'} • ${m.seasonYear || '?'} • ${m.episodes || '?'} eps</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  } catch (e) {
+    box.innerHTML = '<div style="font-size:0.82rem; color:#f87171;">Network error searching AniList.</div>';
+  }
+}
+
+function selectAnime(encoded) {
+  selectedMedia = JSON.parse(decodeURIComponent(encoded));
+  const title = selectedMedia.title.english || selectedMedia.title.romaji;
+  document.getElementById("animeTitle").value = title;
+  document.getElementById("searchResults").innerHTML = `
+    <div class="media-item selected">
+      <img src="${selectedMedia.coverImage.medium}" alt="">
+      <div class="media-meta">
+        <div class="media-title">Locked: ${title}</div>
+        <div class="media-sub">AniList ID #${selectedMedia.id} • Ready to sync</div>
+      </div>
+    </div>
+  `;
+  updateAll();
+}
+
+async function pushToAniList() {
+  const statusEl = document.getElementById("pushStatus");
+  const token = localStorage.getItem("anilist_token");
+  if (!token) {
+    statusEl.textContent = "Tap 'AniList Setup' at the top to add your token first.";
+    toggleSetup();
+    return;
+  }
+  if (!selectedMedia) {
+    statusEl.textContent = "Tap 'Find' next to the title first to select the AniList entry.";
+    return;
+  }
+
+  statusEl.textContent = "Pushing score & review to AniList...";
+  const total = scores.reduce((a, b) => a + b, 0);
+  const s10 = parseFloat((total / 3.3).toFixed(1));
+  const review = document.getElementById("reviewText").value;
+
+  const mutation = `mutation ($mediaId: Int, $score: Float, $notes: String, $progress: Int) {
+    SaveMediaListEntry(mediaId: $mediaId, status: COMPLETED, score: $score, notes: $notes, progress: $progress) {
+      id
+      score
+    }
+  }`;
+
+  try {
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({
+        query: mutation,
+        variables: {
+          mediaId: selectedMedia.id,
+          score: s10,
+          notes: review,
+          progress: selectedMedia.episodes || undefined
+        }
+      })
+    });
+    const json = await res.json();
+    if (json.errors) {
+      statusEl.textContent = "AniList Error: " + json.errors[0].message;
+    } else {
+      statusEl.textContent = `Synced ${s10}/10 & review to AniList!`;
+      saveRating();
+    }
+  } catch (e) {
+    statusEl.textContent = "Failed to connect to AniList.";
+  }
+}
+
+function renderQuestions() {
+  const container = document.getElementById("questions");
+  container.innerHTML = RUBRIC.map((item, idx) => `
+    <div class="card">
+      <div class="cat">${item.cat}</div>
+      <div class="q-title">${item.q}</div>
+      <div class="opts">
+        ${CHOICES.map(v => `
+          <button class="opt-btn ${scores[idx] === v ? 'active' : ''}" onclick="setScore(${idx}, ${v})">${v}</button>
+        `).join("")}
+      </div>
+      <div class="anchor-desc" id="desc-${idx}">${item.a[scores[idx]]}</div>
+    </div>
+  `).join("");
+}
+
+function setScore(idx, val) {
+  scores[idx] = val;
+  renderQuestions();
+  updateAll();
+}
+
+function updateAll() {
+  const total = scores.reduce((a, b) => a + b, 0);
+  const s10 = (total / 3.3).toFixed(1);
+  const s100 = Math.round(total * 3.0303);
+  const s5 = Math.max(1, Math.round(total / 6.6));
+
+  document.getElementById("score10").textContent = s10;
+  document.getElementById("score100").textContent = s100;
+  document.getElementById("score5").textContent = `${s5}★`;
+
+  const title = document.getElementById("animeTitle").value.trim() || "This series";
+  const strengths = RUBRIC.slice(0, 10).filter((_, i) => scores[i] === 3).map(r => r.name);
+  const good = RUBRIC.slice(0, 10).filter((_, i) => scores[i] === 2).map(r => r.name);
+  const flaws = RUBRIC.slice(0, 10).filter((_, i) => scores[i] === 0).map(r => r.name);
+
+  let tier = "a solid watch";
+  if (total >= 31) tier = "a landmark masterpiece";
+  else if (total >= 27) tier = "an acclaimed standout";
+  else if (total >= 22) tier = "a strong, well-crafted watch";
+  else if (total >= 17) tier = "an uneven, average experience";
+  else tier = "a flawed execution";
+
+  let text = `${title} (${s10}/10) is ${tier}. `;
+  if (strengths.length) text += `It excels in ${strengths.join(", ")}. `;
+  else if (good.length) text += `Its strongest elements are ${good.slice(0, 3).join(", ")}. `;
+  if (flaws.length) text += `Held back by weak ${flaws.join(", ")}. `;
+
+  const vibes = ["Felt disconnected overall.", "An enjoyable watch.", "Deeply compelling throughout.", "A personal favorite."];
+  text += vibes[scores[10]];
+
+  document.getElementById("reviewText").value = text;
+}
+
+function copyReview() {
+  const box = document.getElementById("reviewText");
+  box.select();
+  navigator.clipboard.writeText(box.value);
+  const btn = document.getElementById("copyBtn");
+  btn.textContent = "Copied!";
+  setTimeout(() => btn.textContent = "Copy Review", 1500);
+}
+
+function saveRating() {
+  const title = document.getElementById("animeTitle").value.trim() || "Untitled Anime";
+  const total = scores.reduce((a, b) => a + b, 0);
+  const s10 = (total / 3.3).toFixed(1);
+  const history = JSON.parse(localStorage.getItem("animetric_history") || "[]");
+  history.unshift({ title, s10, total });
+  localStorage.setItem("animetric_history", JSON.stringify(history));
+  renderHistory();
+}
+
+function deleteRating(idx) {
+  const history = JSON.parse(localStorage.getItem("animetric_history") || "[]");
+  history.splice(idx, 1);
+  localStorage.setItem("animetric_history", JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory() {
+  const history = JSON.parse(localStorage.getItem("animetric_history") || "[]");
+  const el = document.getElementById("historyList");
+  if (!history.length) { el.textContent = "No saved ratings yet."; return; }
+  el.innerHTML = history.map((h, i) => `
+    <div class="saved-item">
+      <span><strong>${h.title}</strong> (${h.total}/33)</span>
+      <div>
+        <span style="color:var(--accent); font-weight:700; margin-right:6px;">${h.s10}/10</span>
+        <button class="del-btn" onclick="deleteRating(${i})">✕</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function resetForm() {
+  scores = Array(RUBRIC.length).fill(1);
+  selectedMedia = null;
+  document.getElementById("animeTitle").value = "";
+  document.getElementById("searchResults").innerHTML = "";
+  document.getElementById("pushStatus").textContent = "";
+  renderQuestions();
+  updateAll();
+}
+
+initAuthUI();
+renderQuestions();
+updateAll();
+renderHistory();
+</script>
+</body>
+</html>
